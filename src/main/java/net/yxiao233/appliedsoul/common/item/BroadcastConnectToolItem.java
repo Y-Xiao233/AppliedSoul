@@ -41,7 +41,6 @@ public class BroadcastConnectToolItem extends Item {
 
         if (getSoulBroadcastPos(stack) != null) {
             clearSelectedBroadcast(stack);
-            BroadcastConnectToolItem.clearSelectedBroadcast(stack);
             player.displayClientMessage(
                     Component.translatable("tip.appliedsoul.broadcast_connect_tool.clear_selected").withStyle(ChatFormatting.GREEN), true);
             return InteractionResultHolder.success(stack);
@@ -86,7 +85,7 @@ public class BroadcastConnectToolItem extends Item {
 
     public static String getSoulBroadcastDimension(ItemStack stack){
         if(stack.getItem() instanceof BroadcastConnectToolItem){
-            return Objects.requireNonNull(stack.get(DataComponents.CUSTOM_DATA)).copyTag().getString("dimension");
+            return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString("dimension");
         }
         return null;
     }

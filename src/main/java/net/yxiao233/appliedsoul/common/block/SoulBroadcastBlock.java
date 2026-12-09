@@ -12,8 +12,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.yxiao233.appliedsoul.common.block.entity.SoulBroadcastBlockEntity;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Objects;
-
 public class SoulBroadcastBlock extends AEBaseEntityBlock<SoulBroadcastBlockEntity> {
     public SoulBroadcastBlock() {
         super(metalProps());
@@ -34,7 +32,9 @@ public class SoulBroadcastBlock extends AEBaseEntityBlock<SoulBroadcastBlockEnti
 
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        ((SoulBroadcastBlockEntity) Objects.requireNonNull(level.getBlockEntity(pos))).clear();
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SoulBroadcastBlockEntity controller) {
+            controller.clear();
+        }
         super.onRemove(state, level, pos, newState, isMoving);
     }
 }

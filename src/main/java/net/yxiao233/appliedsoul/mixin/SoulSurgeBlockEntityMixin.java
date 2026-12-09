@@ -5,7 +5,8 @@ import com.hrznstudio.titanium.block.RotatableBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.yxiao233.appliedsoul.common.me.logic.SoulBroadcastLogic;
+import net.yxiao233.appliedsoul.common.me.logic.BroadcastOwners;
+import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +21,7 @@ public class SoulSurgeBlockEntityMixin {
     )
     private void appliedsoul$serverTick(Level level, BlockPos pos, BlockState state, SoulSurgeBlockEntity blockEntity, CallbackInfo ci){
         BlockPos relativePos = pos.relative(state.getValue(RotatableBlock.FACING_ALL).getOpposite());
-        if(SoulBroadcastLogic.contains(SoulBroadcastLogic.getAllConnectMachines(),relativePos)){
+        if(level instanceof ServerLevel server && BroadcastOwners.get(server).contains(relativePos)){
             ci.cancel();
         }
     }

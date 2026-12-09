@@ -13,6 +13,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.yxiao233.appliedsoul.common.me.logic.BroadcastOwners;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -24,7 +27,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements SoulBroadcastHost {
     private static final IGridNodeListener<SoulBroadcastBlockEntity> NODE_LISTENER = new BlockEntityNodeListener<>() {
@@ -32,6 +38,26 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
             nodeOwner.logic.gridChanged();
         }
     };
+    private static final Set<SoulBroadcastBlockEntity> clientControllers =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private volatile List<BlockPos> clientConnections = List.of();
+
+    public static List<SoulBroadcastBlockEntity> clientControllers() {
+        synchronized (clientControllers) {
+            return List.copyOf(clientControllers);
+        }
+    }
+
+    public List<BlockPos> clientConnections() {
+        return clientConnections;
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level != null && level.isClientSide()) clientControllers.remove(this);
+        super.setRemoved();
+    }
+
     private final SoulBroadcastLogic logic = this.createLogic();
     public SoulBroadcastBlockEntity(BlockEntityType<?> blockEntityType, BlockPos pos, BlockState blockState) {
         super(blockEntityType, pos, blockState);
@@ -83,16 +109,26 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
     }
 
     @Override
-    public @NotNull CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag data = super.getUpdateTag(registries);
-        this.logic.writeToNBT(data, registries);
-        return data;
+    protected void writeToStream(RegistryFriendlyByteBuf data) {
+        super.writeToStream(data);
+        data.writeCollection(getConnectMachines(), (buf, pos) -> buf.writeBlockPos(pos));
     }
 
     @Override
-    public void handleUpdateTag(@NotNull CompoundTag data, HolderLookup.@NotNull Provider registries) {
-        super.handleUpdateTag(data, registries);
-        this.logic.readFromNBT(data, registries);
+    protected boolean readFromStream(RegistryFriendlyByteBuf data) {
+        boolean changed = super.readFromStream(data);
+        clientConnections = List.copyOf(data.readList(buf -> buf.readBlockPos()));
+        return changed;
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && level.isClientSide()) clientControllers.add(this);
+        if (level instanceof ServerLevel server) {
+            var owners = BroadcastOwners.get(server);
+            if (getConnectMachines().removeIf(pos -> !owners.claim(pos, worldPosition))) setChanged();
+        }
     }
 
     @Override
@@ -104,46 +140,38 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
         return this.logic.getConnectMachines();
     }
 
-    public int tryConnect(BlockPos pos){
-        if(SoulBroadcastLogic.contains(SoulBroadcastLogic.getAllConnectMachines(),pos)){
-            if(SoulBroadcastLogic.contains(this.getConnectMachines(),pos)){
-                return 0;
-            }
-            return -1;
-        }
-        if(!SoulBroadcastLogic.contains(this.getConnectMachines(),pos)){
-            int radius = (this.getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD) * 16) + 8;
-            if(Math.abs(this.worldPosition.getX() - pos.getX()) <= radius && Math.abs(this.worldPosition.getZ() - pos.getZ()) <= radius){
-                this.getConnectMachines().add(pos);
-                SoulBroadcastLogic.getAllConnectMachines().add(pos);
-                this.setChanged();
-                this.syncToClient();
-                return 1;
-            }
-            return 2;
-        }else{
-            return 0;
+    public boolean inRange(BlockPos pos) {
+        int radius = getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD) * 16 + 8;
+        return Math.abs(worldPosition.getX() - pos.getX()) <= radius
+                && Math.abs(worldPosition.getZ() - pos.getZ()) <= radius;
+    }
+
+    public int tryConnect(BlockPos pos) {
+        if (getConnectMachines().contains(pos)) return 0;
+        var owners = BroadcastOwners.get((ServerLevel) level);
+        if (owners.contains(pos)) return -1;
+        if (!inRange(pos)) return 2;
+        owners.claim(pos, worldPosition);
+        getConnectMachines().add(pos);
+        setChanged();
+        markForUpdate();
+        return 1;
+    }
+
+    public void tryRemove(BlockPos pos) {
+        if (getConnectMachines().remove(pos)) {
+            BroadcastOwners.get((ServerLevel) level).release(pos, worldPosition);
+            setChanged();
+            markForUpdate();
         }
     }
 
-    public void tryRemove(BlockPos pos){
-        if(SoulBroadcastLogic.contains(this.getConnectMachines(),pos)){
-            this.getConnectMachines().remove(SoulBroadcastLogic.indexOf(this.getConnectMachines(),pos));
-            SoulBroadcastLogic.getAllConnectMachines().remove(SoulBroadcastLogic.indexOf(SoulBroadcastLogic.getAllConnectMachines(),pos));
-            this.setChanged();
-            this.syncToClient();
+    public void clear() {
+        if (level instanceof ServerLevel server) {
+            var owners = BroadcastOwners.get(server);
+            getConnectMachines().forEach(pos -> owners.release(pos, worldPosition));
         }
-    }
-
-    private void syncToClient() {
-        Level level = this.getLevel();
-        if (level != null && !level.isClientSide()) {
-            level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
-        }
-    }
-
-    public void clear(){
-        SoulBroadcastLogic.getAllConnectMachines().removeAll(this.getConnectMachines());
-        this.getConnectMachines().clear();
+        clientConnections = List.of();
+        getConnectMachines().clear();
     }
 }

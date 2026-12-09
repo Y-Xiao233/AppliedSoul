@@ -1,17 +1,15 @@
 package net.yxiao233.appliedsoul.client.event;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -22,62 +20,54 @@ import net.yxiao233.appliedsoul.AppliedSoul;
 import net.yxiao233.appliedsoul.client.renderer.SoulRenderTypes;
 import net.yxiao233.appliedsoul.common.block.entity.SoulBroadcastBlockEntity;
 import net.yxiao233.appliedsoul.common.item.BroadcastConnectToolItem;
-import net.yxiao233.appliedsoul.common.me.logic.SoulBroadcastLogic;
-import net.yxiao233.appliedsoul.util.LevelUtil;
 
 import java.util.ArrayList;
 
-@SuppressWarnings({"removal","unused"})
-@EventBusSubscriber(modid = AppliedSoul.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = AppliedSoul.MODID, value = Dist.CLIENT)
 public class HighlightRendererEvent {
-    @SubscribeEvent
-    public static void onRenderer(RenderLevelStageEvent event){
-        if(event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES){
-            renderBroadcastConnections(event);
-        }
-    }
+    private record Highlight(AABB box, float red, float green, float blue) {}
+    private static final Direction[] FACES = Direction.values();
 
-    public static void renderBroadcastConnections(RenderLevelStageEvent event){
-        LocalPlayer player = Minecraft.getInstance().player;
-        ClientLevel level = Minecraft.getInstance().level;
-        if(player != null && level != null){
-            ItemStack stack = player.getMainHandItem();
-            BlockPos soulBroadcastPos = BroadcastConnectToolItem.getSoulBroadcastPos(stack);
-            if(soulBroadcastPos != null){
-                if(level.getBlockEntity(soulBroadcastPos) instanceof SoulBroadcastBlockEntity soulBroadcast){
-                    highlight(event,soulBroadcastPos,0,1,0,0.5f);
-                    ArrayList<BlockPos> connectMachines = soulBroadcast.getConnectMachines();
-                    ArrayList<BlockPos> allConnectMachines = SoulBroadcastLogic.getAllConnectMachines();
-                    allConnectMachines.forEach(machinePos ->{
-                        BlockEntity machine = level.getBlockEntity(machinePos);
-                        if(machine != null && machine.getLevel() != null && LevelUtil.checkDimension(Minecraft.getInstance().level.dimension(),machine.getLevel().dimension())){;
-                            if(SoulBroadcastLogic.contains(connectMachines,machinePos)){
-                                highlight(event,machinePos,1,1,0,0.5f);
-                            }else{
-                                highlight(event,machinePos,1,0,0,0.5f);
-                            }
-                        }
-                    });
+    @SubscribeEvent
+    public static void onRenderer(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) return;
+        ItemStack tool = player.getMainHandItem();
+        BlockPos selected = BroadcastConnectToolItem.getSoulBroadcastPos(tool);
+        if (selected == null || !BroadcastConnectToolItem.checkDimension(tool, level.dimension()) || !(level.getBlockEntity(selected) instanceof SoulBroadcastBlockEntity controller)) return;
+
+        Vec3 camera = event.getCamera().getPosition().reverse();
+        var boxes = new ArrayList<Highlight>();
+        boxes.add(new Highlight(new AABB(selected).inflate(0.012).move(camera), 0.1f, 1, 0.2f));
+        for (var owner : SoulBroadcastBlockEntity.clientControllers()) {
+            if (owner.getLevel() != level || owner.isRemoved()) continue;
+            for (BlockPos pos : owner.clientConnections()) {
+                AABB bounds = new AABB(pos).inflate(0.012);
+                if (event.getFrustum().isVisible(bounds) && level.getBlockEntity(pos) != null) {
+                    boxes.add(new Highlight(bounds.move(camera), 1, owner == controller ? 0.9f : 0.08f, 0.04f));
                 }
             }
         }
-    }
-
-    private static void highlight(RenderLevelStageEvent event, BlockPos machinePos,int red,int green,int blue, float alpha){
-        Vec3 camera = event.getCamera().getPosition().reverse();
-        AABB box = new AABB(machinePos).move(camera);
-        MultiBufferSource.BufferSource bufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
-        PoseStack poseStack = event.getPoseStack();
-        poseStack.pushPose();
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        LevelRenderer.renderLineBox(poseStack,bufferSource.getBuffer(RenderType.lines()),box,red,green,blue,alpha);
-        for(Direction direction : Direction.values()){
-            LevelRenderer.renderFace(poseStack,bufferSource.getBuffer(SoulRenderTypes.WORK_AREA), direction,(float) box.maxX,(float) box.maxY,(float) box.maxZ,(float) box.minX,(float) box.minY,(float) box.minZ,red,green,blue,alpha);
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        // AFTER_LEVEL runs after the world model-view stack has been restored.
+        PoseStack pose = new PoseStack();
+        pose.mulPose(event.getModelViewMatrix());
+        VertexConsumer faces = buffers.getBuffer(SoulRenderTypes.WORK_AREA);
+        for (Highlight highlight : boxes) {
+            AABB b = highlight.box;
+            for (Direction face : FACES) {
+                LevelRenderer.renderFace(pose, faces, face, (float) b.minX, (float) b.minY, (float) b.minZ,
+                        (float) b.maxX, (float) b.maxY, (float) b.maxZ, highlight.red, highlight.green, highlight.blue, 0.33f);
+            }
         }
-        RenderSystem.disableBlend();
-        RenderSystem.enableDepthTest();
-        poseStack.popPose();
+        buffers.endBatch(SoulRenderTypes.WORK_AREA);
+        VertexConsumer lines = buffers.getBuffer(SoulRenderTypes.OUTLINE);
+        for (Highlight highlight : boxes) {
+            LevelRenderer.renderLineBox(pose, lines, highlight.box, highlight.red, highlight.green, highlight.blue, 1);
+        }
+        buffers.endBatch(SoulRenderTypes.OUTLINE);
     }
 }

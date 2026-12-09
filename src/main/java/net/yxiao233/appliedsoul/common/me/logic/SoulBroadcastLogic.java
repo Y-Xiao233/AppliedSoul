@@ -26,12 +26,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.yxiao233.appliedsoul.common.registry.SoulItems;
+import net.yxiao233.appliedsoul.common.block.entity.SoulBroadcastBlockEntity;
 import net.yxiao233.appliedsoul.util.CompoundTagHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import net.minecraft.server.level.ServerLevel;
 import java.util.List;
 import java.util.Objects;
 
@@ -41,7 +41,6 @@ public class SoulBroadcastLogic {
     private @Nullable MEStorage networkStorage;
     private final IUpgradeInventory upgrades;
     private ArrayList<BlockPos> connectMachines = new ArrayList<>();
-    private static ArrayList<BlockPos> allConnectMachines = new ArrayList<>();
     private int tickingTime;
     public SoulBroadcastLogic(IManagedGridNode gridNode, SoulBroadcastHost host, Item is) {
         this.host = host;
@@ -55,14 +54,12 @@ public class SoulBroadcastLogic {
 
     public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTagHelper.writePosListToTag(connectMachines,tag,"connect_machines");
-        CompoundTagHelper.writePosListToTag(allConnectMachines,tag,"all_connect_machiens");
         this.upgrades.writeToNBT(tag, "upgrades", registries);
         tag.putInt("tickingTime",tickingTime);
     }
 
     public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
         this.connectMachines = CompoundTagHelper.readPosListFromTag(tag,"connect_machines");
-        allConnectMachines = CompoundTagHelper.readPosListFromTag(tag,"all_connect_machiens");
         this.upgrades.readFromNBT(tag, "upgrades", registries);
         this.tickingTime = tag.getInt("tickingTime");
     }
@@ -92,22 +89,6 @@ public class SoulBroadcastLogic {
         return this.connectMachines;
     }
 
-    public static ArrayList<BlockPos> getAllConnectMachines(){
-        return allConnectMachines;
-    }
-
-    public static boolean contains(ArrayList<BlockPos> posList, BlockPos pos){
-        return indexOf(posList,pos) != -1;
-    }
-    public static int indexOf(ArrayList<BlockPos> posList, BlockPos pos){
-        for (int i = 0; i < posList.size(); i++) {
-            if (posList.get(i).equals(pos)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     public MEStorage getInventory() {
         return this.networkStorage;
     }
@@ -133,9 +114,11 @@ public class SoulBroadcastLogic {
         }else{
             MEStorage networkInv = grid.getStorageService().getInventory();
             Level level = host.getBlockEntity().getLevel();
-            if(level == null){
+            if(!(level instanceof ServerLevel server)){
                 return false;
             }
+            updateConnectMachines(level);
+            if (this.connectMachines.isEmpty()) return false;
             if (this.tickingTime <= 0) {
                 boolean canExtract = networkInv.extract(SoulKey.INSTANCE, 10, Actionable.SIMULATE, IActionSource.empty()) > 0;
                 if (canExtract) {
@@ -145,64 +128,78 @@ public class SoulBroadcastLogic {
                     return false;
                 }
             }
-            updateConnectMachines(level);
-            applyAccelerate(level);
+            applyAccelerate(server);
         }
         return true;
     }
 
     @SuppressWarnings("unchecked")
-    private void applyAccelerate(Level level){
-        this.connectMachines.forEach(pos -> {
-            BlockState blockState = level.getBlockState(pos);
-            if(!blockState.is(com.buuz135.industrialforegoingsouls.tag.SoulTags.Blocks.CANT_ACCELERATE) && !blockState.is(com.buuz135.industrialforegoingsouls.tag.SoulTags.Blocks.FORGE_CANT_ACCELERATE)){
-                BlockEntity blockEntity = level.getBlockEntity(pos);
-                if(blockEntity != null){
-                    BlockEntityTicker<BlockEntity> ticker = blockState.getTicker(level,(BlockEntityType<BlockEntity>) blockEntity.getType());
-                    if (ticker != null) {
-                        for(int i = 0; i < ConfigSoulSurge.ACCELERATION_TICK * 6; ++i) {
-                            ticker.tick(level, pos , blockState, blockEntity);
-                        }
+    private void applyAccelerate(ServerLevel level) {
+        for (BlockPos pos : List.copyOf(connectMachines)) {
+            if(!level.shouldTickBlocksAt(pos)){
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            if(state.is(com.buuz135.industrialforegoingsouls.tag.SoulTags.Blocks.CANT_ACCELERATE) || state.is(com.buuz135.industrialforegoingsouls.tag.SoulTags.Blocks.FORGE_CANT_ACCELERATE)){
+                continue;
+            }
 
-                        --this.tickingTime;
+            BlockEntity machine = level.getBlockEntity(pos);
+            if(machine == null){
+                continue;
+            }
+            BlockEntityTicker<BlockEntity> ticker;
+            boolean accelerated = false;
+            for (int i = 0; i < ConfigSoulSurge.ACCELERATION_TICK * 6; i++) {
+                if(machine.isRemoved() || level.getBlockEntity(pos) != machine){
+                    break;
+                }
+                state = machine.getBlockState();
+                ticker = state.getTicker(level, (BlockEntityType<BlockEntity>) machine.getType());
+                if (ticker == null) {
+                    break;
+                }
+                ticker.tick(level, pos, state, machine);
+                accelerated = true;
+            }
+            if (!accelerated && !machine.isRemoved() && state.isRandomlyTicking()
+                    && level.random.nextDouble() < ConfigSoulSurge.RANDOM_TICK_ACCELERATION_CHANCE) {
+                for (int i = 0; i < ConfigSoulSurge.BLOCK_ACCELERATION_TICK * 6; i++) {
+                    if (machine.isRemoved() || level.getBlockState(pos) != state) {
+                        break;
                     }
+                    state.randomTick(level, pos, level.random);
+                    accelerated = true;
                 }
             }
-        });
+            if (accelerated) {
+                --tickingTime;
+            }
+        }
     }
 
-    private void updateConnectMachines(Level level){
-        int radius = (this.getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD) * 16) + 8;
-        BlockPos worldPosition = this.host.getBlockEntity().getBlockPos();
-        HashSet<BlockPos> set1 = new HashSet<>(allConnectMachines);
-        set1.forEach(pos -> {
-            if(level.getBlockEntity(pos) == null || Math.abs(worldPosition.getX() - pos.getX()) > radius || Math.abs(worldPosition.getZ() - pos.getZ()) > radius){
-                allConnectMachines.remove(pos);
+    private void updateConnectMachines(Level level) {
+        var controller = (SoulBroadcastBlockEntity) host.getBlockEntity();
+        for (BlockPos pos : List.copyOf(connectMachines)) {
+            if (!controller.inRange(pos) || (level.hasChunkAt(pos) && level.getBlockEntity(pos) == null)) {
+                controller.tryRemove(pos);
             }
-        });
-
-        HashSet<BlockPos> set2 = new HashSet<>(connectMachines);
-        set2.forEach(pos -> {
-            if(level.getBlockEntity(pos) == null || Math.abs(worldPosition.getX() - pos.getX()) > radius || Math.abs(worldPosition.getZ() - pos.getZ()) > radius){
-                connectMachines.remove(pos);
-            }
-        });
+        }
     }
-
 
     private class Ticker implements IGridTickable {
         private Ticker() {
         }
 
         public TickingRequest getTickingRequest(IGridNode node) {
-            return new TickingRequest(5,120,false);
+            return new TickingRequest(1,120,false);
         }
 
         public TickRateModulation tickingRequest(IGridNode node, int ticksSinceLastCall) {
             if (!SoulBroadcastLogic.this.mainNode.isActive()) {
                 return TickRateModulation.SLEEP;
             } else {
-                return SoulBroadcastLogic.this.tick() ? TickRateModulation.URGENT : TickRateModulation.SLEEP;
+                return SoulBroadcastLogic.this.tick() ? TickRateModulation.URGENT : TickRateModulation.SLOWER;
             }
         }
     }
