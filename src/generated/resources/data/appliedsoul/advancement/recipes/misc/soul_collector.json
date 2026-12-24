@@ -1,13 +1,7 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:item_exists",
-      "item": "appliedsoul:soul_collector"
-    }
-  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_item": {
+    "has_ender_star": {
       "conditions": {
         "items": [
           {
@@ -27,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_item"
+      "has_ender_star"
     ]
   ],
   "rewards": {

@@ -1,19 +1,12 @@
 {
   "type": "ae2:inscriber",
   "ingredients": {
-    "bottom": {
-      "tag": "c:ender_pearls"
-    },
-    "middle": {
-      "item": "minecraft:nether_star"
-    },
-    "top": {
-      "item": "ae2:singularity"
-    }
+    "bottom": "#c:ender_pearls",
+    "middle": "minecraft:nether_star",
+    "top": "ae2:singularity"
   },
   "mode": "press",
   "result": {
-    "count": 1,
     "id": "appliedsoul:ender_star"
   }
 }

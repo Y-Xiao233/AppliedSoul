@@ -1,12 +1,12 @@
 package net.yxiao233.appliedsoul.common.compact.jei;
 
 import appeng.api.stacks.GenericStack;
+import appeng.client.api.integrations.jei.IngredientConverter;
 import com.buuz135.soulplied_energistics.applied.SoulAEKeyType;
 import com.buuz135.soulplied_energistics.applied.SoulKey;
 import mezz.jei.api.ingredients.IIngredientType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import tamaized.ae2jeiintegration.api.integrations.jei.IngredientConverter;
 
 public record SoulIngredientConverter(IIngredientType<SoulAEKeyType> type) implements IngredientConverter<SoulAEKeyType> {
 

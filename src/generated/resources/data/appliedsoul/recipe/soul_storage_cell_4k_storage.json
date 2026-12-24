@@ -2,15 +2,10 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "appliedsoul:soul_cell_housing"
-    },
-    {
-      "item": "ae2:cell_component_4k"
-    }
+    "appliedsoul:soul_cell_housing",
+    "ae2:cell_component_4k"
   ],
   "result": {
-    "count": 1,
     "id": "appliedsoul:soul_storage_cell_4k"
   }
 }

@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public class SoulCellHandler implements ICellHandler {
     public static final SoulCellHandler INSTANCE = new SoulCellHandler();
@@ -32,11 +33,11 @@ public class SoulCellHandler implements ICellHandler {
         return isCell(itemStack) ? new SoulCellInventory((SoulCellItem) itemStack.getItem(), itemStack, iSaveProvider) : null;
     }
 
-    public void addCellInformationToTooltip(ItemStack is, List<Component> lines) {
+    public void addCellInformationToTooltip(ItemStack is, Consumer<Component> lines) {
         var handler = getCellInventory(is, null);
 
         if (handler != null) {
-            lines.add(Tooltips.bytesUsed(handler.getUsedBytes(), handler.getTotalBytes()));
+            lines.accept(Tooltips.bytesUsed(handler.getUsedBytes(), handler.getTotalBytes()));
         }
     }
 

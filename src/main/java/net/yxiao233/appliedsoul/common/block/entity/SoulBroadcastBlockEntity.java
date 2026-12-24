@@ -10,20 +10,19 @@ import appeng.blockentity.grid.AENetworkedBlockEntity;
 import appeng.me.helpers.BlockEntityNodeListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.yxiao233.appliedsoul.common.me.logic.BroadcastOwners;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.yxiao233.appliedsoul.common.me.logic.BroadcastOwners;
 import net.yxiao233.appliedsoul.common.me.logic.SoulBroadcastHost;
 import net.yxiao233.appliedsoul.common.me.logic.SoulBroadcastLogic;
 import net.yxiao233.appliedsoul.common.registry.SoulItems;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -92,20 +91,20 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
     }
 
     @Override
-    public @Nullable InternalInventory getSubInventory(ResourceLocation id) {
+    public @Nullable InternalInventory getSubInventory(Identifier id) {
         return id.equals(UPGRADES) ? this.logic.getUpgrades() : super.getSubInventory(id);
     }
 
     @Override
-    public void saveAdditional(CompoundTag data, HolderLookup.Provider registries) {
-        super.saveAdditional(data, registries);
-        this.logic.writeToNBT(data, registries);
+    public void saveAdditional(ValueOutput data) {
+        super.saveAdditional(data);
+        this.logic.writeToNBT(data);
     }
 
     @Override
-    public void loadTag(CompoundTag data, HolderLookup.Provider registries) {
-        super.loadTag(data, registries);
-        this.logic.readFromNBT(data, registries);
+    public void loadTag(ValueInput data) {
+        super.loadTag(data);
+        this.logic.readFromNBT(data);
     }
 
     @Override
@@ -140,15 +139,20 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
         return this.logic.getConnectMachines();
     }
 
+    public int range() {
+        return getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD) * 16 + 8;
+    }
+
     public boolean inRange(BlockPos pos) {
-        int radius = getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD) * 16 + 8;
+        int radius = range();
         return Math.abs(worldPosition.getX() - pos.getX()) <= radius
                 && Math.abs(worldPosition.getZ() - pos.getZ()) <= radius;
     }
 
     public int tryConnect(BlockPos pos) {
+        if (!(level instanceof ServerLevel server) || isRemoved()) return -1;
         if (getConnectMachines().contains(pos)) return 0;
-        var owners = BroadcastOwners.get((ServerLevel) level);
+        var owners = BroadcastOwners.get(server);
         if (owners.contains(pos)) return -1;
         if (!inRange(pos)) return 2;
         owners.claim(pos, worldPosition);
@@ -159,19 +163,20 @@ public class SoulBroadcastBlockEntity extends AENetworkedBlockEntity implements 
     }
 
     public void tryRemove(BlockPos pos) {
-        if (getConnectMachines().remove(pos)) {
-            BroadcastOwners.get((ServerLevel) level).release(pos, worldPosition);
+        if (level instanceof ServerLevel server && getConnectMachines().remove(pos)) {
+            BroadcastOwners.get(server).release(pos, worldPosition);
             setChanged();
             markForUpdate();
         }
     }
 
-    public void clear() {
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
         if (level instanceof ServerLevel server) {
             var owners = BroadcastOwners.get(server);
-            getConnectMachines().forEach(pos -> owners.release(pos, worldPosition));
+            getConnectMachines().forEach(machine -> owners.release(machine, worldPosition));
         }
-        clientConnections = List.of();
         getConnectMachines().clear();
     }
 }

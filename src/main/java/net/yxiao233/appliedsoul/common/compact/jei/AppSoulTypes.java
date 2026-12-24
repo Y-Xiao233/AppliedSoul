@@ -8,14 +8,13 @@ import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.TooltipFlag;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-import javax.annotation.Nullable;
-import java.util.ArrayList;
 import java.util.List;
 
 public class AppSoulTypes {
@@ -33,14 +32,13 @@ public class AppSoulTypes {
         }
 
         @Override
-        @SuppressWarnings("removal")
-        public @NotNull String getUniqueId(@NotNull SoulAEKeyType soulAEKeyType, @NotNull UidContext uidContext) {
+        public @NotNull String getUid(@NotNull SoulAEKeyType soulAEKeyType, @NotNull UidContext uidContext) {
             return soulAEKeyType.getId().getNamespace() + ":" + "soul";
         }
 
         @Override
-        public @NotNull ResourceLocation getResourceLocation(@NotNull SoulAEKeyType soulAEKeyType) {
-            return ResourceLocation.fromNamespaceAndPath(soulAEKeyType.getId().getNamespace(),"soul");
+        public @NotNull Identifier getIdentifier(@NotNull SoulAEKeyType soulAEKeyType) {
+            return Identifier.fromNamespaceAndPath(soulAEKeyType.getId().getNamespace(),"soul");
         }
 
         @Override
@@ -50,22 +48,21 @@ public class AppSoulTypes {
 
         @Override
         public @NotNull String getErrorInfo(@Nullable SoulAEKeyType energyType) {
-            return null;
+            return "soulplied_energistics:soul";
         }
     }
 
     public static class SoulStackRenderer implements IIngredientRenderer<SoulAEKeyType> {
         private final SoulKeyRenderHandler handler = new SoulKeyRenderHandler();
         @Override
-        public void render(@NotNull GuiGraphics guiGraphics, @NotNull SoulAEKeyType type) {
+        public void render(@NotNull GuiGraphicsExtractor guiGraphics, @NotNull SoulAEKeyType type) {
             handler.drawInGui(Minecraft.getInstance(),guiGraphics,0,0, SoulKey.INSTANCE);
         }
 
         @Override
+        @SuppressWarnings("removal") // Required by JEI 29 IIngredientRenderer.
         public @NotNull List<Component> getTooltip(@NotNull SoulAEKeyType soulAEKeyType, @NotNull TooltipFlag tooltipFlag) {
-            List<Component> tips = new ArrayList<>();
-            tips.add(Component.translatable("aekey.soulkey.description"));
-            return tips;
+            return List.of(Component.translatable("aekey.soulkey.description"));
         }
     }
 }

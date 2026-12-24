@@ -1,30 +1,36 @@
 package net.yxiao233.appliedsoul.client.renderer;
 
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.RenderType;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
+import net.yxiao233.appliedsoul.AppliedSoul;
 
-public class SoulRenderTypes extends RenderType {
-    public static final RenderType WORK_AREA = create(
-            "appliedsoul_connection_fill", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
-            false, true, CompositeState.builder()
-                    .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .createCompositeState(false));
+import java.util.Optional;
 
-    public static final RenderType OUTLINE = create(
-            "appliedsoul_connection_outline", DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES,
-            1536, false, false, CompositeState.builder()
-                    .setShaderState(RENDERTYPE_LINES_SHADER)
-                    .setLineState(new LineStateShard(java.util.OptionalDouble.of(3.0)))
-                    .setCullState(NO_CULL)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .createCompositeState(false));
+@EventBusSubscriber(modid = AppliedSoul.MODID, value = Dist.CLIENT)
+public final class SoulRenderTypes {
+    private static final RenderPipeline FILL = pipeline("connection_fill", RenderPipelines.DEBUG_FILLED_SNIPPET);
+    private static final RenderPipeline LINES = pipeline("connection_outline", RenderPipelines.LINES_SNIPPET);
+    public static final RenderType WORK_AREA = RenderType.create("appliedsoul_connection_fill",
+            RenderSetup.builder(FILL).sortOnUpload().createRenderSetup());
+    public static final RenderType OUTLINE = RenderType.create("appliedsoul_connection_outline",
+            RenderSetup.builder(LINES).createRenderSetup());
 
-    public SoulRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize, boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {
-        super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setupState, clearState);
+    private static RenderPipeline pipeline(String name, RenderPipeline.Snippet snippet) {
+        return RenderPipeline.builder(snippet)
+                .withLocation(AppliedSoul.makeId("pipeline/" + name))
+                .withDepthStencilState(Optional.empty())
+                .build();
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterRenderPipelinesEvent event) {
+        event.registerPipeline(FILL);
+        event.registerPipeline(LINES);
     }
 }

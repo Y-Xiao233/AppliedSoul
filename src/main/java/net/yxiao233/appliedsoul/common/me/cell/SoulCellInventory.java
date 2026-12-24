@@ -85,7 +85,7 @@ public class SoulCellInventory implements StorageCell {
 
     @Override
     public long insert(AEKey what, long amount, Actionable mode, IActionSource source) {
-        if (amount == 0 || !(what instanceof SoulKey)) {
+        if (amount <= 0 || !(what instanceof SoulKey)) {
             return 0;
         }
 
@@ -101,6 +101,7 @@ public class SoulCellInventory implements StorageCell {
 
     @Override
     public long extract(AEKey what, long amount, Actionable mode, IActionSource source) {
+        if (amount <= 0) return 0;
         var extractAmount = Math.min(Integer.MAX_VALUE, amount);
         var currentAmount = soulAmount;
 

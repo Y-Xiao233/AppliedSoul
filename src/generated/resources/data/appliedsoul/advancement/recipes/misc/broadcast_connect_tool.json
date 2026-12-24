@@ -1,17 +1,11 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:item_exists",
-      "item": "appliedsoul:broadcast_connect_tool"
-    }
-  ],
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_item": {
+    "has_ender_star": {
       "conditions": {
         "items": [
           {
-            "items": "ae2:wireless_receiver"
+            "items": "appliedsoul:ender_star"
           }
         ]
       },
@@ -27,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_item"
+      "has_ender_star"
     ]
   ],
   "rewards": {

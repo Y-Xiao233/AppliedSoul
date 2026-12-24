@@ -26,22 +26,35 @@ license = "${mod_license}"
 [[dependencies."${mod_id}"]]
     modId = "ae2"
     type = "required"
-    versionRange = "[19.2.15,)"
+    versionRange = "[26.1.15-beta,)"
     ordering = "NONE"
     side = "BOTH"
 
 [[dependencies."${mod_id}"]]
     modId = "soulplied_energistics"
     type = "required"
-    versionRange = "[1.0.2,)"
+    versionRange = "[1.0.3,)"
     ordering = "NONE"
     side = "BOTH"
 
 [[dependencies."${mod_id}"]]
     modId = "industrialforegoingsouls"
     type = "required"
-    versionRange = "[1.10.4,)"
+    versionRange = "[1.10.7,)"
     ordering = "NONE"
     side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId = "industrialforegoing"
+    type = "required"
+    versionRange = "[26.1.2-3.7.5,)"
+    side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+    modId = "titanium"
+    type = "required"
+    versionRange = "[4.0.19,)"
+    side = "BOTH"
+
 [[mixins]]
     config = "${mod_id}.mixins.json"

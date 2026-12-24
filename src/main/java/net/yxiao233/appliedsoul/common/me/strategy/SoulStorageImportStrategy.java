@@ -27,7 +27,7 @@ public class SoulStorageImportStrategy implements StackImportStrategy {
 
         var soulTile = cache.getCapability();
 
-        if (soulTile == null) {
+        if (soulTile == null || soulTile.getSoulTanks() <= 0) {
             return false;
         }
 
@@ -40,7 +40,8 @@ public class SoulStorageImportStrategy implements StackImportStrategy {
         var amount = (int) inv.insert(SoulKey.INSTANCE, rawAmount, Actionable.SIMULATE, context.getActionSource());
 
         if (amount > 0) {
-            soulTile.drain(amount, ISoulHandler.Action.EXECUTE);
+            amount = soulTile.drain(amount, ISoulHandler.Action.EXECUTE);
+            if (amount <= 0) return false;
             var inserted = inv.insert(SoulKey.INSTANCE, amount, Actionable.MODULATE, context.getActionSource());
 
             if (inserted < amount) {

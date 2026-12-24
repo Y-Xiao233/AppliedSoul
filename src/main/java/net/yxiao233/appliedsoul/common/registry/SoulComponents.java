@@ -4,11 +4,9 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.yxiao233.appliedsoul.AppliedSoul;
-import net.yxiao233.appliedsoul.util.CodecHelper;
 
 import java.util.function.Consumer;
 

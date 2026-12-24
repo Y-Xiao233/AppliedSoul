@@ -1,6 +1,6 @@
 package net.yxiao233.appliedsoul.common.registry;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.yxiao233.appliedsoul.AppliedSoul;
 
 public record SoulDefinitionId(String englishName, String shortId) implements EntryIds{
@@ -15,7 +15,7 @@ public record SoulDefinitionId(String englishName, String shortId) implements En
     }
 
     @Override
-    public ResourceLocation getResourceLocation() {
+    public Identifier getIdentifier() {
         return AppliedSoul.makeId(shortId);
     }
 }

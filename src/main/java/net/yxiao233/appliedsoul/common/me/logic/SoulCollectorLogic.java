@@ -20,8 +20,7 @@ import com.buuz135.industrialforegoingsouls.capabilities.SoulCapabilities;
 import com.buuz135.soulplied_energistics.applied.SoulKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -29,7 +28,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.yxiao233.appliedsoul.common.registry.SoulItems;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,12 +51,12 @@ public class SoulCollectorLogic {
         this.host.saveChanges();
     }
 
-    public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
-        this.upgrades.writeToNBT(tag, "upgrades", registries);
+    public void writeToNBT(ValueOutput tag) {
+        this.upgrades.writeToNBT(tag, "upgrades");
     }
 
-    public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
-        this.upgrades.readFromNBT(tag, "upgrades", registries);
+    public void readFromNBT(ValueInput tag) {
+        this.upgrades.readFromNBT(tag, "upgrades");
     }
 
     public void addDrops(List<ItemStack> drops) {
@@ -72,7 +72,8 @@ public class SoulCollectorLogic {
         this.upgrades.clear();
     }
     public void gridChanged() {
-        this.networkStorage = this.mainNode.getGrid().getStorageService().getInventory();
+        IGrid grid = mainNode.getGrid();
+        networkStorage = grid == null ? null : grid.getStorageService().getInventory();
         this.notifyNeighbors();
     }
 
@@ -105,19 +106,19 @@ public class SoulCollectorLogic {
         }else{
             MEStorage networkInv = grid.getStorageService().getInventory();
             Level level = host.getBlockEntity().getLevel();
-            if(level == null){
+            if (!(level instanceof ServerLevel server)) {
                 return false;
             }
             int radius = this.getUpgrades().getInstalledUpgrades(SoulItems.RANGE_CARD);
-            List<BlockEntity> blockEntities = getBlockEntities(level,getChunksInRadius(level,radius), IndustrialForegoingSouls.SOUL_LASER_BLOCK.type().get());
+            List<BlockEntity> blockEntities = getBlockEntities(level,getChunksInRadius(server,radius), IndustrialForegoingSouls.SOUL_LASER_BLOCK.type().get());
             blockEntities.forEach(entity ->{
                 if(entity instanceof SoulLaserBaseBlockEntity soulLaserBaseBlockEntity){
                     ISoulHandler capability = level.getCapability(SoulCapabilities.BLOCK, soulLaserBaseBlockEntity.getBlockPos(), Direction.UP);
-                    if(capability != null){
+                    if (capability != null && capability.getSoulTanks() > 0) {
                         int amount = capability.getSoulInTank(0);
-                        long curAmount =  networkInv.insert(SoulKey.INSTANCE,amount,Actionable.SIMULATE,IActionSource.empty());
-                        networkInv.insert(SoulKey.INSTANCE,curAmount,Actionable.MODULATE,IActionSource.empty());
-                        capability.drain((int) curAmount,ISoulHandler.Action.EXECUTE);
+                        if (amount <= 0) return;
+                        long inserted = networkInv.insert(SoulKey.INSTANCE, amount, Actionable.MODULATE, IActionSource.empty());
+                        if (inserted > 0) capability.drain((int) inserted, ISoulHandler.Action.EXECUTE);
                     }
                 }
             });
@@ -137,12 +138,13 @@ public class SoulCollectorLogic {
         }
     }
 
-    private List<LevelChunk> getChunksInRadius(Level level, int radius){
+    private List<LevelChunk> getChunksInRadius(ServerLevel level, int radius){
         List<LevelChunk> chunks = new ArrayList<>();
         ChunkPos centerPos = level.getChunkAt(host.getBlockEntity().getBlockPos()).getPos();
-        for (int x = centerPos.x - radius; x <= centerPos.x + radius; x++) {
-            for (int z = centerPos.z - radius; z <= centerPos.z + radius; z++) {
-                chunks.add(level.getChunk(x,z));
+        for (int x = centerPos.x() - radius; x <= centerPos.x() + radius; x++) {
+            for (int z = centerPos.z() - radius; z <= centerPos.z() + radius; z++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk != null) chunks.add(chunk);
             }
         }
         return chunks;

@@ -1,37 +1,35 @@
 package net.yxiao233.appliedsoul.util;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class CompoundTagHelper {
-    public static void writePosListToTag(ArrayList<BlockPos> posList, CompoundTag tag, String key){
-        CompoundTag compoundTag = new CompoundTag();
-        compoundTag.putInt("pos_list_size",posList.size());
-        posList.forEach(pos -> {
-            CompoundTag xyz = new CompoundTag();
-            xyz.putInt("x",pos.getX());
-            xyz.putInt("y",pos.getY());
-            xyz.putInt("z",pos.getZ());
-            compoundTag.put("pos" + posList.indexOf(pos),xyz);
-        });
-        tag.put(key,compoundTag);
+    public static void writePosListToTag(List<BlockPos> positions, ValueOutput tag, String key) {
+        ValueOutput list = tag.child(key);
+        list.putInt("pos_list_size", positions.size());
+        for (int i = 0; i < positions.size(); i++) {
+            BlockPos pos = positions.get(i);
+            ValueOutput entry = list.child("pos" + i);
+            entry.putInt("x", pos.getX());
+            entry.putInt("y", pos.getY());
+            entry.putInt("z", pos.getZ());
+        }
     }
 
-    public static ArrayList<BlockPos> readPosListFromTag(CompoundTag tag, String key){
-        ArrayList<BlockPos> list = new ArrayList<>();
-        if(!tag.contains(key)){
-            return list;
+    public static ArrayList<BlockPos> readPosListFromTag(ValueInput tag, String key) {
+        var positions = new ArrayList<BlockPos>();
+        ValueInput list = tag.childOrEmpty(key);
+        int size = list.getIntOr("pos_list_size", 0);
+        for (int i = 0; i < size; i++) {
+            var entry = list.child("pos" + i);
+            if (entry.isEmpty()) break;
+            ValueInput xyz = entry.get();
+            positions.add(new BlockPos(xyz.getIntOr("x", 0), xyz.getIntOr("y", 0), xyz.getIntOr("z", 0)));
         }
-        CompoundTag compoundTag = tag.getCompound(key);
-        if(compoundTag.contains("pos_list_size", 99)){
-            int posListSize = compoundTag.getInt("pos_list_size");
-            for (int i = 0; i < posListSize; i++) {
-                CompoundTag xzy = compoundTag.getCompound("pos" + i);
-                list.add(new BlockPos(xzy.getInt("x"),xzy.getInt("y"),xzy.getInt("z")));
-            }
-        }
-        return list;
+        return positions;
     }
 }

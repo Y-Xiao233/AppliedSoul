@@ -2,18 +2,10 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "item": "ae2:quartz_glass"
-    },
-    "B": {
-      "item": "minecraft:echo_shard"
-    },
-    "C": {
-      "tag": "c:plastics"
-    },
-    "D": {
-      "item": "industrialforegoing:pink_slime_ingot"
-    }
+    "A": "ae2:quartz_glass",
+    "B": "minecraft:echo_shard",
+    "C": "#c:plastics",
+    "D": "industrialforegoing:pink_slime_ingot"
   },
   "pattern": [
     "ABA",
@@ -21,7 +13,6 @@
     "CDC"
   ],
   "result": {
-    "count": 1,
     "id": "appliedsoul:soul_cell_housing"
   }
 }

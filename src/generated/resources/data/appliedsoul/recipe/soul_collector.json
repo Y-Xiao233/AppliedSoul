@@ -1,22 +1,10 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:item_exists",
-      "item": "appliedsoul:soul_collector"
-    }
-  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "item": "appliedsoul:ender_star"
-    },
-    "B": {
-      "item": "minecraft:echo_shard"
-    },
-    "C": {
-      "item": "ae2:interface"
-    }
+    "A": "appliedsoul:ender_star",
+    "B": "minecraft:echo_shard",
+    "C": "ae2:interface"
   },
   "pattern": [
     "ABA",
@@ -24,7 +12,6 @@
     "ABA"
   ],
   "result": {
-    "count": 1,
     "id": "appliedsoul:soul_collector"
   }
 }

@@ -11,16 +11,8 @@ public class SoulCreativeModeTab {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TAB = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, AppliedSoul.MODID);
     public static final DeferredHolder<CreativeModeTab,CreativeModeTab> SOUL_TAB = CREATIVE_MODE_TAB.register("mic_tab", () -> CreativeModeTab.builder()
             .icon(() -> SoulItems.SOUL_CELL_256K.get().getDefaultInstance())
-            .displayItems((parameters, output) -> {
-
-                SoulItems.ITEMS.getEntries().forEach(reg ->{
-                    output.accept(reg.get());
-                });
-
-                SoulBlocks.DR.getEntries().forEach(reg ->{
-                    output.accept(reg.get());
-                });
-            })
+            .displayItems((parameters, output) ->
+                    SoulItems.ITEMS.getEntries().forEach(item -> output.accept(item.get())))
             .title(Component.translatable("itemGroup.appliedsoul"))
             .build()
     );

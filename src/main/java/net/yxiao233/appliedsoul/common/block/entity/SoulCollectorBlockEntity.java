@@ -10,13 +10,13 @@ import appeng.blockentity.grid.AENetworkedBlockEntity;
 import appeng.me.helpers.BlockEntityNodeListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.yxiao233.appliedsoul.common.me.logic.SoulCollectorHost;
 import net.yxiao233.appliedsoul.common.me.logic.SoulCollectorLogic;
 import org.jetbrains.annotations.Nullable;
@@ -69,19 +69,19 @@ public class SoulCollectorBlockEntity extends AENetworkedBlockEntity implements 
     }
 
     @Override
-    public @Nullable InternalInventory getSubInventory(ResourceLocation id) {
-        return (InternalInventory)(id.equals(UPGRADES) ? this.logic.getUpgrades() : super.getSubInventory(id));
+    public @Nullable InternalInventory getSubInventory(Identifier id) {
+        return id.equals(UPGRADES) ? this.logic.getUpgrades() : super.getSubInventory(id);
     }
 
     @Override
-    public void saveAdditional(CompoundTag data, HolderLookup.Provider registries) {
-        super.saveAdditional(data, registries);
-        this.logic.writeToNBT(data, registries);
+    public void saveAdditional(ValueOutput data) {
+        super.saveAdditional(data);
+        this.logic.writeToNBT(data);
     }
 
     @Override
-    public void loadTag(CompoundTag data, HolderLookup.Provider registries) {
-        super.loadTag(data, registries);
-        this.logic.readFromNBT(data, registries);
+    public void loadTag(ValueInput data) {
+        super.loadTag(data);
+        this.logic.readFromNBT(data);
     }
 }

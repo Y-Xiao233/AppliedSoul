@@ -13,8 +13,8 @@ import net.yxiao233.appliedsoul.common.block.entity.SoulCollectorBlockEntity;
 import org.jetbrains.annotations.NotNull;
 
 public class SoulCollectorBlock extends AEBaseEntityBlock<SoulCollectorBlockEntity> {
-    public SoulCollectorBlock() {
-        super(metalProps());
+    public SoulCollectorBlock(Properties properties) {
+        super(metalProps(properties));
     }
     protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
@@ -23,7 +23,7 @@ public class SoulCollectorBlock extends AEBaseEntityBlock<SoulCollectorBlockEnti
                 be.openMenu(player, MenuLocators.forBlockEntity(be));
             }
 
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         } else {
             return super.useWithoutItem(state, level, pos, player, hitResult);
         }

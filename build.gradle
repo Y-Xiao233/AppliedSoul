@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'maven-publish'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.107'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
 
 version = mod_version
@@ -16,15 +16,10 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 neoForge {
     version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
 
     runs {
         client {
@@ -45,7 +40,7 @@ neoForge {
         }
 
         data {
-            data()
+            clientData()
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
@@ -63,48 +58,49 @@ neoForge {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+    exclude '.cache/**'
+}
 
 
-repositories{
-    maven {
-        url "https://www.cursemaven.com"
-        content {
-            includeGroup "curse.maven"
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = "https://www.cursemaven.com" } }
+        filter { includeGroup "curse.maven" }
+    }
+    exclusiveContent {
+        forRepository { maven { url = "https://api.modrinth.com/maven" } }
+        filter { includeGroup "maven.modrinth" }
+    }
+    exclusiveContent {
+        forRepository { maven { url = "https://maven.blamejared.com/" } }
+        filter {
+            includeGroup "mezz.jei"
+            includeGroup "net.mezzdev.config"
         }
-    }
-
-    maven {
-        //JEI
-        name = "Jared's maven"
-        url = "https://maven.blamejared.com/"
-    }
-
-    maven {
-        //JEI
-        url 'https://modmaven.dev/'
     }
 }
 
 dependencies {
     //ae2
-    implementation "curse.maven:applied-energistics-2-223794:6890346"
-    implementation "curse.maven:guideme-1173950:6812025"
+    implementation "curse.maven:applied-energistics-2-223794:10145046"
+    implementation "curse.maven:guideme-1173950:9366331"
 
     //industrial foregoing souls
-    implementation "curse.maven:industrial-foregoing-souls-904394:6235883"
-    implementation "curse.maven:industrial-foregoing-266515:6626624"
-    implementation "curse.maven:titanium-287342:6875285"
+    implementation "curse.maven:industrial-foregoing-souls-904394:10285472"
+    implementation "maven.modrinth:industrial-foregoing:26.1.2-3.7.5"
+    implementation "curse.maven:titanium-287342:10306885"
 
     //soulplied energistics
-    implementation "curse.maven:soulplied-energistics-1143614:6771121"
+    implementation "curse.maven:soulplied-energistics-1143614:10286349"
 
     //JEI
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
-    runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
-
-    //ae2-jei integration
-    implementation "curse.maven:ae2-jei-integration-1074338:5748513"
+    runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") {
+        // JEI embeds the NeoForge config library in its runtime jar.
+        exclude group: 'net.mezzdev.config', module: "mezz_config-${minecraft_version}-neoforge"
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -136,7 +132,7 @@ publishing {
     }
     repositories {
         maven {
-            url "file://${project.projectDir}/repo"
+            url = "file://${project.projectDir}/repo"
         }
     }
 }

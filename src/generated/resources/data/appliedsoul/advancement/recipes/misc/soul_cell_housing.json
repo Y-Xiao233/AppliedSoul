@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_item": {
+    "has_echo_shard": {
       "conditions": {
         "items": [
           {
-            "items": "ae2:quartz_glass"
+            "items": "minecraft:echo_shard"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_item"
+      "has_echo_shard"
     ]
   ],
   "rewards": {

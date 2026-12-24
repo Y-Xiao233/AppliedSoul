@@ -17,8 +17,7 @@ import com.buuz135.industrialforegoingsouls.config.ConfigSoulSurge;
 import com.buuz135.soulplied_energistics.applied.SoulKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -26,14 +25,14 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.yxiao233.appliedsoul.common.block.entity.SoulBroadcastBlockEntity;
 import net.yxiao233.appliedsoul.util.CompoundTagHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import net.minecraft.server.level.ServerLevel;
 import java.util.List;
-import java.util.Objects;
 
 public class SoulBroadcastLogic {
     protected final SoulBroadcastHost host;
@@ -52,16 +51,16 @@ public class SoulBroadcastLogic {
         this.host.saveChanges();
     }
 
-    public void writeToNBT(CompoundTag tag, HolderLookup.Provider registries) {
+    public void writeToNBT(ValueOutput tag) {
         CompoundTagHelper.writePosListToTag(connectMachines,tag,"connect_machines");
-        this.upgrades.writeToNBT(tag, "upgrades", registries);
+        this.upgrades.writeToNBT(tag, "upgrades");
         tag.putInt("tickingTime",tickingTime);
     }
 
-    public void readFromNBT(CompoundTag tag, HolderLookup.Provider registries) {
+    public void readFromNBT(ValueInput tag) {
         this.connectMachines = CompoundTagHelper.readPosListFromTag(tag,"connect_machines");
-        this.upgrades.readFromNBT(tag, "upgrades", registries);
-        this.tickingTime = tag.getInt("tickingTime");
+        this.upgrades.readFromNBT(tag, "upgrades");
+        this.tickingTime = tag.getIntOr("tickingTime", 0);
     }
 
     public void addDrops(List<ItemStack> drops) {
@@ -77,7 +76,8 @@ public class SoulBroadcastLogic {
         this.upgrades.clear();
     }
     public void gridChanged() {
-        this.networkStorage = Objects.requireNonNull(this.mainNode.getGrid()).getStorageService().getInventory();
+        IGrid grid = mainNode.getGrid();
+        networkStorage = grid == null ? null : grid.getStorageService().getInventory();
         this.notifyNeighbors();
     }
 
@@ -136,7 +136,7 @@ public class SoulBroadcastLogic {
     @SuppressWarnings("unchecked")
     private void applyAccelerate(ServerLevel level) {
         for (BlockPos pos : List.copyOf(connectMachines)) {
-            if(!level.shouldTickBlocksAt(pos)){
+            if (!level.isLoaded(pos) || !level.shouldTickBlocksAt(pos)){
                 continue;
             }
             BlockState state = level.getBlockState(pos);
@@ -145,17 +145,16 @@ public class SoulBroadcastLogic {
             }
 
             BlockEntity machine = level.getBlockEntity(pos);
-            if(machine == null){
+            if (machine == null || machine.isRemoved() || !machine.isValidBlockState(state)){
                 continue;
             }
-            BlockEntityTicker<BlockEntity> ticker;
             boolean accelerated = false;
             for (int i = 0; i < ConfigSoulSurge.ACCELERATION_TICK * 6; i++) {
-                if(machine.isRemoved() || level.getBlockEntity(pos) != machine){
+                if (machine.isRemoved() || level.getBlockEntity(pos) != machine){
                     break;
                 }
                 state = machine.getBlockState();
-                ticker = state.getTicker(level, (BlockEntityType<BlockEntity>) machine.getType());
+                BlockEntityTicker<BlockEntity> ticker = state.getTicker(level, (BlockEntityType<BlockEntity>) machine.getType());
                 if (ticker == null) {
                     break;
                 }
@@ -163,12 +162,12 @@ public class SoulBroadcastLogic {
                 accelerated = true;
             }
             if (!accelerated && !machine.isRemoved() && state.isRandomlyTicking()
-                    && level.random.nextDouble() < ConfigSoulSurge.RANDOM_TICK_ACCELERATION_CHANCE) {
+                    && level.getRandom().nextDouble() < ConfigSoulSurge.RANDOM_TICK_ACCELERATION_CHANCE) {
                 for (int i = 0; i < ConfigSoulSurge.BLOCK_ACCELERATION_TICK * 6; i++) {
                     if (machine.isRemoved() || level.getBlockState(pos) != state) {
                         break;
                     }
-                    state.randomTick(level, pos, level.random);
+                    state.randomTick(level, pos, level.getRandom());
                     accelerated = true;
                 }
             }
@@ -181,7 +180,7 @@ public class SoulBroadcastLogic {
     private void updateConnectMachines(Level level) {
         var controller = (SoulBroadcastBlockEntity) host.getBlockEntity();
         for (BlockPos pos : List.copyOf(connectMachines)) {
-            if (!controller.inRange(pos) || (level.hasChunkAt(pos) && level.getBlockEntity(pos) == null)) {
+            if (!controller.inRange(pos) || (level.isLoaded(pos) && level.getBlockEntity(pos) == null)) {
                 controller.tryRemove(pos);
             }
         }

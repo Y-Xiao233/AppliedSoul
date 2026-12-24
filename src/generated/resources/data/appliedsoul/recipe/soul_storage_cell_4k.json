@@ -2,21 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "A": {
-      "item": "ae2:quartz_glass"
-    },
-    "B": {
-      "item": "minecraft:echo_shard"
-    },
-    "C": {
-      "tag": "c:plastics"
-    },
-    "D": {
-      "item": "industrialforegoing:pink_slime_ingot"
-    },
-    "E": {
-      "item": "ae2:cell_component_4k"
-    }
+    "A": "ae2:quartz_glass",
+    "B": "minecraft:echo_shard",
+    "C": "#c:plastics",
+    "D": "industrialforegoing:pink_slime_ingot",
+    "E": "ae2:cell_component_4k"
   },
   "pattern": [
     "ABA",
@@ -24,7 +14,6 @@
     "CDC"
   ],
   "result": {
-    "count": 1,
     "id": "appliedsoul:soul_storage_cell_4k"
   }
 }
